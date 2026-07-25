@@ -55,23 +55,25 @@ func NewHandler(auth *authapp.Service, videos *videoapp.Service, channels *chann
 }
 
 func (h *Handler) Routes() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", h.healthz)
+	api := http.NewServeMux()
+	api.HandleFunc("POST /auth/signup", h.signup)
+	api.HandleFunc("POST /auth/login", h.login)
+	api.HandleFunc("POST /auth/logout", h.logout)
+	api.HandleFunc("GET /auth/me", h.me)
 
-	mux.HandleFunc("POST /auth/signup", h.signup)
-	mux.HandleFunc("POST /auth/login", h.login)
-	mux.HandleFunc("POST /auth/logout", h.logout)
-	mux.HandleFunc("GET /auth/me", h.me)
+	api.HandleFunc("POST /videos", h.upload)
+	api.HandleFunc("GET /videos", h.feed)
+	api.HandleFunc("GET /videos/{id}", h.getVideo)
+	api.HandleFunc("GET /videos/{id}/stream", h.stream)
+	api.HandleFunc("GET /videos/{id}/thumbnail", h.thumbnail)
 
-	mux.HandleFunc("POST /videos", h.upload)
-	mux.HandleFunc("GET /videos", h.feed)
-	mux.HandleFunc("GET /videos/{id}", h.getVideo)
-	mux.HandleFunc("GET /videos/{id}/stream", h.stream)
-	mux.HandleFunc("GET /videos/{id}/thumbnail", h.thumbnail)
+	api.HandleFunc("GET /channels/{id}", h.channelPage)
 
-	mux.HandleFunc("GET /channels/{id}", h.channelPage)
+	root := http.NewServeMux()
+	root.HandleFunc("GET /healthz", h.healthz)
+	root.Handle("/v1/", http.StripPrefix("/v1", api))
 
-	return recoverMW(logMW(h.corsMW(h.idempotencyMW(mux))))
+	return recoverMW(logMW(h.corsMW(h.idempotencyMW(root))))
 }
 
 func (h *Handler) idempotencyMW(next http.Handler) http.Handler {
