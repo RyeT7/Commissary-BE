@@ -10,7 +10,7 @@ commissary.exe
 # Local config (keep config.example.yaml tracked)
 /configs/config.yaml
 *.local.yaml
-.env
+.env*
 
 # Go
 *.test

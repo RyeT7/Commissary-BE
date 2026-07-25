@@ -1,0 +1,47 @@
+# Template CI for Commissary-BE. Adjust branches/versions as needed.
+# - unit job: build, vet, and DB-free tests (integration tests skip without TEST_DATABASE_URL).
+# - integration job: runs test/... against a throwaway Postgres service container.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test ./...
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: commissary
+          POSTGRES_PASSWORD: commissary
+          POSTGRES_DB: commissary
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U commissary"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://commissary:commissary@localhost:5432/commissary?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./test/... -count=1
