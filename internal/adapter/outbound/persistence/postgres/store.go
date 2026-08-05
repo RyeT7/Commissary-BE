@@ -11,7 +11,6 @@ import (
 
 	"commissary/internal/application/port"
 	"commissary/internal/domain/account"
-	"commissary/internal/domain/video"
 )
 
 type AccountStore struct {
@@ -94,20 +93,23 @@ func NewChannelStore(pool *pgxpool.Pool) *ChannelStore { return &ChannelStore{po
 
 var _ port.ChannelRepository = (*ChannelStore)(nil)
 
+const channelColumns = `id, user_id, name, handle, subscriber_count, created_at`
+
 func (s *ChannelStore) FindByID(ctx context.Context, id account.ChannelID) (*account.Channel, error) {
-	return s.queryChannel(ctx, `SELECT id, user_id, name, handle, created_at FROM channels WHERE id = $1`, string(id))
+	return s.queryChannel(ctx, `SELECT `+channelColumns+` FROM channels WHERE id = $1`, string(id))
 }
 
 func (s *ChannelStore) FindByUserID(ctx context.Context, userID account.UserID) (*account.Channel, error) {
-	return s.queryChannel(ctx, `SELECT id, user_id, name, handle, created_at FROM channels WHERE user_id = $1`, string(userID))
+	return s.queryChannel(ctx, `SELECT `+channelColumns+` FROM channels WHERE user_id = $1`, string(userID))
 }
 
 func (s *ChannelStore) queryChannel(ctx context.Context, sql string, arg string) (*account.Channel, error) {
 	var (
 		id, userID, name, handle string
+		subscribers              int64
 		createdAt                time.Time
 	)
-	err := s.pool.QueryRow(ctx, sql, arg).Scan(&id, &userID, &name, &handle, &createdAt)
+	err := s.pool.QueryRow(ctx, sql, arg).Scan(&id, &userID, &name, &handle, &subscribers, &createdAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, account.ErrChannelNotFound
 	}
@@ -115,114 +117,13 @@ func (s *ChannelStore) queryChannel(ctx context.Context, sql string, arg string)
 		return nil, err
 	}
 	return &account.Channel{
-		ID:        account.ChannelID(id),
-		UserID:    account.UserID(userID),
-		Name:      name,
-		Handle:    handle,
-		CreatedAt: createdAt,
+		ID:              account.ChannelID(id),
+		UserID:          account.UserID(userID),
+		Name:            name,
+		Handle:          handle,
+		SubscriberCount: subscribers,
+		CreatedAt:       createdAt,
 	}, nil
-}
-
-type VideoStore struct {
-	pool *pgxpool.Pool
-}
-
-func NewVideoStore(pool *pgxpool.Pool) *VideoStore { return &VideoStore{pool: pool} }
-
-var _ port.VideoRepository = (*VideoStore)(nil)
-
-const videoColumns = `id, channel_id, title, description, storage_key, mime_type, size, thumbnail_key, thumbnail_mime, views, created_at`
-
-func (s *VideoStore) Save(ctx context.Context, v *video.Video) error {
-	_, err := s.pool.Exec(ctx,
-		`INSERT INTO videos (`+videoColumns+`)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-		 ON CONFLICT (id) DO UPDATE SET
-		   title = EXCLUDED.title,
-		   description = EXCLUDED.description,
-		   thumbnail_key = EXCLUDED.thumbnail_key,
-		   thumbnail_mime = EXCLUDED.thumbnail_mime`,
-		string(v.ID), v.ChannelID, v.Title, v.Description, string(v.StorageKey),
-		v.MIMEType, v.Size, string(v.ThumbnailKey), v.ThumbnailMIME, v.Views, v.CreatedAt)
-	return err
-}
-
-func (s *VideoStore) FindByID(ctx context.Context, id video.ID) (*video.Video, error) {
-	row := s.pool.QueryRow(ctx, `SELECT `+videoColumns+` FROM videos WHERE id = $1`, string(id))
-	v, err := scanVideo(row)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, video.ErrNotFound
-	}
-	return v, err
-}
-
-func (s *VideoStore) ListRecent(ctx context.Context, limit int) ([]*video.Video, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+videoColumns+` FROM videos ORDER BY created_at DESC LIMIT $1`, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return collectVideos(rows)
-}
-
-func (s *VideoStore) ListByChannel(ctx context.Context, channelID string) ([]*video.Video, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+videoColumns+` FROM videos WHERE channel_id = $1 ORDER BY created_at DESC`, channelID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return collectVideos(rows)
-}
-
-func (s *VideoStore) IncrementViews(ctx context.Context, id video.ID) error {
-	tag, err := s.pool.Exec(ctx, `UPDATE videos SET views = views + 1 WHERE id = $1`, string(id))
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return video.ErrNotFound
-	}
-	return nil
-}
-
-type scanner interface {
-	Scan(dest ...any) error
-}
-
-func scanVideo(row scanner) (*video.Video, error) {
-	var (
-		id, channelID, title, description, storageKey, mimeType, thumbKey, thumbMIME string
-		size, views                                                                  int64
-		createdAt                                                                    time.Time
-	)
-	if err := row.Scan(&id, &channelID, &title, &description, &storageKey, &mimeType, &size, &thumbKey, &thumbMIME, &views, &createdAt); err != nil {
-		return nil, err
-	}
-	return &video.Video{
-		ID:            video.ID(id),
-		ChannelID:     channelID,
-		Title:         title,
-		Description:   description,
-		StorageKey:    video.StorageKey(storageKey),
-		MIMEType:      mimeType,
-		Size:          size,
-		ThumbnailKey:  video.StorageKey(thumbKey),
-		ThumbnailMIME: thumbMIME,
-		Views:         views,
-		CreatedAt:     createdAt,
-	}, nil
-}
-
-func collectVideos(rows pgx.Rows) ([]*video.Video, error) {
-	result := make([]*video.Video, 0)
-	for rows.Next() {
-		v, err := scanVideo(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, v)
-	}
-	return result, rows.Err()
 }
 
 type SessionStore struct {

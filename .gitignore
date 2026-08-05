@@ -11,6 +11,7 @@ commissary.exe
 /configs/config.yaml
 *.local.yaml
 .env*
+!.env.example
 
 # Go
 *.test

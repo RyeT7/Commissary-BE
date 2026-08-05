@@ -27,7 +27,9 @@ func RequireDB(t *testing.T) *pgxpool.Pool {
 		pool.Close()
 		t.Fatalf("migrate test db: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `TRUNCATE users, channels, videos, sessions, idempotency_keys CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `TRUNCATE users, channels, videos, video_renditions, sessions,
+		idempotency_keys, jobs, view_events, watch_progress, video_likes, subscriptions,
+		rate_limits CASCADE`); err != nil {
 		pool.Close()
 		t.Fatalf("truncate test db: %v", err)
 	}

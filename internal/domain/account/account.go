@@ -19,11 +19,12 @@ type User struct {
 }
 
 type Channel struct {
-	ID        ChannelID
-	UserID    UserID
-	Name      string
-	Handle    string
-	CreatedAt time.Time
+	ID              ChannelID
+	UserID          UserID
+	Name            string
+	Handle          string
+	SubscriberCount int64
+	CreatedAt       time.Time
 }
 
 func NewUserID() UserID {
