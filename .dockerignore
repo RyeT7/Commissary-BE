@@ -1,0 +1,34 @@
+# Keep the build context small and free of anything secret.
+# Nothing here may match go.mod, go.sum, cmd/, internal/, or migrations/ —
+# the migrations are //go:embed-ed, so they must reach the builder stage.
+
+.git
+.gitignore
+.github
+
+# Config files hold real credentials once copied from .env.example.
+.env
+.env.*
+
+# The local blob store; can be gigabytes of uploaded video.
+data/
+
+# Build output
+bin/
+dist/
+commissary
+commissary.exe
+*.test
+*.out
+coverage.*
+
+# Not inputs to the binary. Excluding them also stops an edit here from
+# invalidating the COPY layer and forcing a full rebuild.
+docker-compose*.yml
+README.md
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

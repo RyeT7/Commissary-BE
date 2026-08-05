@@ -4,15 +4,46 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"sort"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"commissary/migrations"
 )
 
+const migrationLockKey int64 = 0x636F6D6D69737372
+
+const migrationLockTimeout = 5 * time.Minute
+
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
-	if _, err := pool.Exec(ctx,
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire connection: %w", err)
+	}
+	defer conn.Release()
+
+	lockCtx, cancel := context.WithTimeout(ctx, migrationLockTimeout)
+	defer cancel()
+	if _, err := conn.Exec(lockCtx, `SELECT pg_advisory_lock($1)`, migrationLockKey); err != nil {
+		return fmt.Errorf("acquire migration lock: %w", err)
+	}
+	defer releaseMigrationLock(conn)
+
+	return applyMigrations(ctx, conn)
+}
+
+func releaseMigrationLock(conn *pgxpool.Conn) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_unlock($1)`, migrationLockKey); err != nil {
+		slog.Warn("could not release the migration lock; it frees when the session ends", "err", err)
+	}
+}
+
+func applyMigrations(ctx context.Context, conn *pgxpool.Conn) error {
+	if _, err := conn.Exec(ctx,
 		`CREATE TABLE IF NOT EXISTS schema_migrations (
 			version TEXT PRIMARY KEY,
 			applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -21,7 +52,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 
 	applied := map[string]bool{}
-	rows, err := pool.Query(ctx, `SELECT version FROM schema_migrations`)
+	rows, err := conn.Query(ctx, `SELECT version FROM schema_migrations`)
 	if err != nil {
 		return fmt.Errorf("read schema_migrations: %w", err)
 	}
@@ -58,7 +89,8 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		if err != nil {
 			return err
 		}
-		tx, err := pool.Begin(ctx)
+		start := time.Now()
+		tx, err := conn.Begin(ctx)
 		if err != nil {
 			return err
 		}
@@ -73,6 +105,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		if err := tx.Commit(ctx); err != nil {
 			return fmt.Errorf("commit %s: %w", name, err)
 		}
+		slog.Info("migration applied", "version", name, "dur", time.Since(start).String())
 	}
 	return nil
 }

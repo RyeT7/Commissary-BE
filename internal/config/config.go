@@ -12,8 +12,9 @@ type Config struct {
 	Env               Env
 	HTTPAddr          string
 	GRPCAddr          string
-	BlobDir           string
-	DatabaseURL       string
+	BlobDir              string
+	DatabaseURL          string
+	MigrationDatabaseURL string
 	AllowedOrigin     string
 	SecureCookies     bool
 	MaxUploadBytes    int64
@@ -59,6 +60,9 @@ func FromEnv() Config {
 	}
 	if v := os.Getenv("DATABASE_URL"); v != "" {
 		cfg.DatabaseURL = v
+	}
+	if v := os.Getenv("MIGRATION_DATABASE_URL"); v != "" {
+		cfg.MigrationDatabaseURL = v
 	}
 	if v := os.Getenv("ALLOWED_ORIGIN"); v != "" {
 		cfg.AllowedOrigin = v
@@ -106,7 +110,21 @@ func (c Config) Warnings() []string {
 	if strings.Contains(c.AllowedOrigin, "localhost") || strings.Contains(c.AllowedOrigin, "127.0.0.1") {
 		out = append(out, "ALLOWED_ORIGIN still points at localhost in production; browser requests from the real frontend origin will be blocked by CORS")
 	}
+	if c.MigrationDatabaseURL == "" {
+		out = append(out, "MIGRATION_DATABASE_URL is unset in production; the application is connecting with whatever rights DATABASE_URL grants, so a compromise can alter or drop the schema")
+	}
 	return out
+}
+
+func (c Config) MigrationURL() string {
+	if c.MigrationDatabaseURL != "" {
+		return c.MigrationDatabaseURL
+	}
+	return c.DatabaseURL
+}
+
+func (c Config) SeparateMigrationRole() bool {
+	return c.MigrationDatabaseURL != "" && c.MigrationDatabaseURL != c.DatabaseURL
 }
 
 func randomSalt() string {

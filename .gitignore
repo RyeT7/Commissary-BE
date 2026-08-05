@@ -1,8 +1,9 @@
-# Build output
+# Build output. These MUST stay anchored with a leading slash: an unanchored
+# "commissary" matches at any depth and silently excludes cmd/commissary/.
 /bin/
 /dist/
-commissary
-commissary.exe
+/commissary
+/commissary.exe
 
 # Local blob storage & data
 /data/
