@@ -22,6 +22,21 @@ func TestPipelineTransitions(t *testing.T) {
 	}
 }
 
+func TestHasAdaptiveStreamIgnoresUnloadedRenditions(t *testing.T) {
+	listLoaded := &Video{
+		Status:            StatusReady,
+		MasterPlaylistKey: "videos/1/hls/master.m3u8",
+	}
+	if !listLoaded.HasAdaptiveStream() {
+		t.Error("a video whose renditions were not loaded must still report its ladder; list queries omit them")
+	}
+
+	noLadder := &Video{Status: StatusReady}
+	if noLadder.HasAdaptiveStream() {
+		t.Error("a video with no master playlist has no ladder")
+	}
+}
+
 func TestFailedVideoCanBeRetried(t *testing.T) {
 	v := &Video{Status: StatusPending}
 	_ = v.MarkProcessing()

@@ -47,7 +47,6 @@ internal/
 api/openapi/               OpenAPI/Swagger spec for the HTTP API.
 api/proto/                 Protobuf definitions for the gRPC API.
 migrations/                SQL schema migrations.
-configs/                   Example config files.
 deployments/               Docker / compose / deployment manifests.
 scripts/                   Dev and CI helper scripts.
 test/                      Integration / end-to-end tests.

@@ -9,28 +9,26 @@ import (
 )
 
 type Config struct {
-	Env               Env
-	HTTPAddr          string
-	GRPCAddr          string
+	Env                  Env
+	HTTPAddr             string
 	BlobDir              string
 	DatabaseURL          string
 	MigrationDatabaseURL string
-	AllowedOrigin     string
-	SecureCookies     bool
-	MaxUploadBytes    int64
-	ViewSalt          string
-	ViewSaltGenerated bool
-	WorkerCount       int
-	FFmpegPath        string
-	FFprobePath       string
-	TranscodeTmpDir   string
+	AllowedOrigin        string
+	SecureCookies        bool
+	MaxUploadBytes       int64
+	ViewSalt             string
+	ViewSaltGenerated    bool
+	WorkerCount          int
+	FFmpegPath           string
+	FFprobePath          string
+	TranscodeTmpDir      string
 }
 
 func Default() Config {
 	return Config{
 		Env:               EnvDevelopment,
 		HTTPAddr:          ":8080",
-		GRPCAddr:          ":9090",
 		BlobDir:           "./data/blobs",
 		AllowedOrigin:     "http://localhost:5173",
 		SecureCookies:     false,
@@ -51,9 +49,6 @@ func FromEnv() Config {
 	}
 	if v := os.Getenv("HTTP_ADDR"); v != "" {
 		cfg.HTTPAddr = v
-	}
-	if v := os.Getenv("GRPC_ADDR"); v != "" {
-		cfg.GRPCAddr = v
 	}
 	if v := os.Getenv("BLOB_DIR"); v != "" {
 		cfg.BlobDir = v

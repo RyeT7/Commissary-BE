@@ -8,9 +8,7 @@
 # Local blob storage & data
 /data/
 
-# Local config (keep config.example.yaml tracked)
-/configs/config.yaml
-*.local.yaml
+# Local config (keep .env.example tracked)
 .env*
 !.env.example
 

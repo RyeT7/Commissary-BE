@@ -234,18 +234,18 @@ func TestLoadDotenvReportsTheFileInParseErrors(t *testing.T) {
 
 func TestLoadDotenvHonoursEnvFileOverride(t *testing.T) {
 	dir := t.TempDir()
-	writeEnvFile(t, dir, "custom.env", "GRPC_ADDR=:7777\n")
+	writeEnvFile(t, dir, "custom.env", "TRANSCODE_TMP_DIR=/from/custom\n")
 	t.Chdir(dir)
 
 	t.Setenv(EnvVar, "production")
 	t.Setenv(EnvFileVar, "custom.env")
-	os.Unsetenv("GRPC_ADDR")
+	os.Unsetenv("TRANSCODE_TMP_DIR")
 
 	res, err := LoadDotenv()
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if res.Path != "custom.env" || os.Getenv("GRPC_ADDR") != ":7777" {
+	if res.Path != "custom.env" || os.Getenv("TRANSCODE_TMP_DIR") != "/from/custom" {
 		t.Errorf("ENV_FILE override ignored: %+v", res)
 	}
 }

@@ -110,7 +110,7 @@ func (v *Video) Playable() bool {
 }
 
 func (v *Video) HasAdaptiveStream() bool {
-	return v.MasterPlaylistKey != "" && len(v.Renditions) > 0
+	return v.MasterPlaylistKey != ""
 }
 
 func (v *Video) OwnedBy(channelID string) bool {
