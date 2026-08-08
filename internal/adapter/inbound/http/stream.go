@@ -19,7 +19,7 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusRequestedRangeNotSatisfiable)
 		return
 	}
-	result, err := h.videos.Stream(r.Context(), id, rng, h.viewer(r))
+	result, err := h.videos.Playback.Stream(r.Context(), id, rng, h.viewer(r))
 	if err != nil {
 		if errors.Is(err, domainvideo.ErrInvalidRange) {
 			http.Error(w, err.Error(), http.StatusRequestedRangeNotSatisfiable)
@@ -45,7 +45,7 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) hlsAsset(w http.ResponseWriter, r *http.Request) {
-	asset, err := h.videos.OpenHLSAsset(r.Context(), domainvideo.ID(r.PathValue("id")),
+	asset, err := h.videos.Playback.OpenHLSAsset(r.Context(), domainvideo.ID(r.PathValue("id")),
 		r.PathValue("path"), h.viewer(r))
 	if err != nil {
 		h.writeError(w, err)
@@ -65,12 +65,12 @@ func (h *Handler) hlsAsset(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) thumbnail(w http.ResponseWriter, r *http.Request) {
 	id := domainvideo.ID(r.PathValue("id"))
-	detail, err := h.videos.Get(r.Context(), id, h.viewer(r))
+	detail, err := h.videos.Catalog.Get(r.Context(), id, h.viewer(r))
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	reader, mime, err := h.videos.OpenThumbnail(r.Context(), detail.Video)
+	reader, mime, err := h.videos.Playback.OpenThumbnail(r.Context(), detail.Video)
 	if err != nil {
 		http.Error(w, "no thumbnail", http.StatusNotFound)
 		return

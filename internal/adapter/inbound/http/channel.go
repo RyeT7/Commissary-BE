@@ -14,7 +14,7 @@ func (h *Handler) channelPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	viewer := h.viewer(r)
-	videos, err := h.videos.ByChannel(r.Context(), string(c.ID), viewer)
+	videos, err := h.videos.Catalog.ByChannel(r.Context(), string(c.ID), viewer)
 	if err != nil {
 		h.writeError(w, err)
 		return

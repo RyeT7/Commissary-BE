@@ -132,7 +132,7 @@ func TestReadingAVideoDoesNotInflateViews(t *testing.T) {
 			t.Fatalf("get video = %d", status)
 		}
 	}
-	if _, err := h.Videos.RollupViews(context.Background(), 100); err != nil {
+	if _, err := h.Reconciler.RollupViews(context.Background(), 100); err != nil {
 		t.Fatalf("rollup: %v", err)
 	}
 
@@ -163,7 +163,7 @@ func TestHeartbeatThresholdAndDedupe(t *testing.T) {
 	}
 
 	beat(2)
-	if _, err := h.Videos.RollupViews(context.Background(), 100); err != nil {
+	if _, err := h.Reconciler.RollupViews(context.Background(), 100); err != nil {
 		t.Fatalf("rollup: %v", err)
 	}
 	if v, _ := getVideo(t, c, created.ID); v.Views != 0 {
@@ -173,7 +173,7 @@ func TestHeartbeatThresholdAndDedupe(t *testing.T) {
 	beat(30)
 	beat(45)
 	beat(60)
-	if _, err := h.Videos.RollupViews(context.Background(), 100); err != nil {
+	if _, err := h.Reconciler.RollupViews(context.Background(), 100); err != nil {
 		t.Fatalf("rollup: %v", err)
 	}
 	v, _ := getVideo(t, c, created.ID)

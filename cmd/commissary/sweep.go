@@ -38,7 +38,7 @@ type sweepDeps struct {
 	idempotency *postgres.IdempotencyStore
 	limits      *postgres.RateLimitStore
 	queue       *postgres.JobStore
-	videos      *videoapp.Service
+	reconciler  *videoapp.Reconciler
 	registry    *metrics.Registry
 }
 
@@ -48,7 +48,7 @@ func sweepDepsFrom(st stores, svc services, registry *metrics.Registry) sweepDep
 		idempotency: st.idempotency,
 		limits:      st.limits,
 		queue:       st.queue,
-		videos:      svc.videos,
+		reconciler:  svc.reconciler,
 		registry:    registry,
 	}
 }
@@ -67,7 +67,7 @@ func sweep(ctx context.Context, d sweepDeps) {
 			return
 
 		case <-rollup.C:
-			counted, err := d.videos.RollupViews(ctx, 1000)
+			counted, err := d.reconciler.RollupViews(ctx, 1000)
 			if err != nil {
 				slog.Warn("view rollup failed", "err", err)
 				continue
@@ -84,12 +84,12 @@ func sweep(ctx context.Context, d sweepDeps) {
 			}
 
 		case <-reconcile.C:
-			if n, err := d.videos.RequeueStalled(ctx, 30*time.Minute, 100); err != nil {
+			if n, err := d.reconciler.RequeueStalled(ctx, 30*time.Minute, 100); err != nil {
 				slog.Warn("stalled video requeue failed", "err", err)
 			} else if n > 0 {
 				slog.Info("requeued stalled videos", "count", n)
 			}
-			if n, err := d.videos.RequeuePurges(ctx, 100); err != nil {
+			if n, err := d.reconciler.RequeuePurges(ctx, 100); err != nil {
 				slog.Warn("purge requeue failed", "err", err)
 			} else if n > 0 {
 				slog.Info("requeued pending purges", "count", n)

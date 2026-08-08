@@ -75,7 +75,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 		cmd.ThumbnailMIME = thumbMIME
 	}
 
-	v, err := h.videos.Upload(r.Context(), cmd)
+	v, err := h.videos.Catalog.Upload(r.Context(), cmd)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -101,9 +101,9 @@ func (h *Handler) feed(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "not authenticated", http.StatusUnauthorized)
 			return
 		}
-		videos, err = h.videos.Subscriptions(r.Context(), viewer.UserID, limit)
+		videos, err = h.videos.Catalog.Subscriptions(r.Context(), viewer.UserID, limit)
 	} else {
-		videos, err = h.videos.Feed(r.Context(), r.URL.Query().Get("q"), limit)
+		videos, err = h.videos.Catalog.Feed(r.Context(), r.URL.Query().Get("q"), limit)
 	}
 	if err != nil {
 		h.writeError(w, err)
@@ -115,7 +115,7 @@ func (h *Handler) feed(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) getVideo(w http.ResponseWriter, r *http.Request) {
 	id := domainvideo.ID(r.PathValue("id"))
 	viewer := h.viewer(r)
-	detail, err := h.videos.Get(r.Context(), id, viewer)
+	detail, err := h.videos.Catalog.Get(r.Context(), id, viewer)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -146,7 +146,7 @@ func (h *Handler) updateVideo(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	v, err := h.videos.Update(r.Context(), domainvideo.ID(r.PathValue("id")), videoapp.UpdateCommand{
+	v, err := h.videos.Catalog.Update(r.Context(), domainvideo.ID(r.PathValue("id")), videoapp.UpdateCommand{
 		Title:       strings.TrimSpace(req.Title),
 		Description: strings.TrimSpace(req.Description),
 		Visibility:  domainvideo.Visibility(req.Visibility),
@@ -166,7 +166,7 @@ func (h *Handler) deleteVideo(w http.ResponseWriter, r *http.Request) {
 	if !h.allow(w, r, "write:"+string(user.ID), writePolicy) {
 		return
 	}
-	err := h.videos.Delete(r.Context(), domainvideo.ID(r.PathValue("id")),
+	err := h.videos.Catalog.Delete(r.Context(), domainvideo.ID(r.PathValue("id")),
 		videoapp.Viewer{UserID: user.ID, ChannelID: string(channel.ID)})
 	if err != nil {
 		h.writeError(w, err)
@@ -190,7 +190,7 @@ func (h *Handler) heartbeat(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	err := h.videos.Heartbeat(r.Context(), videoapp.HeartbeatCommand{
+	err := h.videos.Engagement.Heartbeat(r.Context(), videoapp.HeartbeatCommand{
 		VideoID:        domainvideo.ID(r.PathValue("id")),
 		Position:       req.Position,
 		WatchedSeconds: req.WatchedSeconds,
@@ -214,7 +214,7 @@ func (h *Handler) toggleLike(w http.ResponseWriter, r *http.Request, on bool) {
 	if !h.allow(w, r, "write:"+string(user.ID), writePolicy) {
 		return
 	}
-	count, err := h.videos.Like(r.Context(), domainvideo.ID(r.PathValue("id")),
+	count, err := h.videos.Engagement.Like(r.Context(), domainvideo.ID(r.PathValue("id")),
 		videoapp.Viewer{UserID: user.ID, ChannelID: string(channel.ID)}, on)
 	if err != nil {
 		h.writeError(w, err)

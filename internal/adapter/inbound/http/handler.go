@@ -32,14 +32,20 @@ type Options struct {
 	ViewSalt       string
 }
 
+type VideoServices struct {
+	Catalog    *videoapp.Catalog
+	Playback   *videoapp.Playback
+	Engagement *videoapp.Engagement
+}
+
 type Handler struct {
 	auth     *authapp.Service
-	videos   *videoapp.Service
+	videos   VideoServices
 	channels *channelapp.Service
 	opts     Options
 }
 
-func NewHandler(auth *authapp.Service, videos *videoapp.Service, channels *channelapp.Service, opts Options) *Handler {
+func NewHandler(auth *authapp.Service, videos VideoServices, channels *channelapp.Service, opts Options) *Handler {
 	if opts.Health == nil {
 		opts.Health = func(context.Context) error { return nil }
 	}

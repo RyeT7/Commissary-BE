@@ -49,24 +49,41 @@ func openStores(pool *pgxpool.Pool) stores {
 }
 
 type services struct {
-	auth      *authapp.Service
-	channels  *channelapp.Service
-	videos    *videoapp.Service
-	processor *videoapp.Processor
+	auth       *authapp.Service
+	channels   *channelapp.Service
+	catalog    *videoapp.Catalog
+	playback   *videoapp.Playback
+	engagement *videoapp.Engagement
+	reconciler *videoapp.Reconciler
+	processor  *videoapp.Processor
 }
 
 func buildServices(cfg config.Config, st stores, blobs port.BlobStore, transcoder port.Transcoder) services {
 	return services{
 		auth:     authapp.NewService(st.accounts, st.users, st.sessions),
 		channels: channelapp.NewService(st.channels, st.engagement),
-		videos: videoapp.NewService(videoapp.Deps{
+		catalog: videoapp.NewCatalog(videoapp.CatalogDeps{
 			Repo:     st.videos,
 			Blobs:    blobs,
 			Queue:    st.queue,
+			Search:   st.search,
+			Progress: st.progress,
+			Engage:   st.engagement,
+		}),
+		playback: videoapp.NewPlayback(videoapp.PlaybackDeps{
+			Repo:  st.videos,
+			Blobs: blobs,
+		}),
+		engagement: videoapp.NewEngagement(videoapp.EngagementDeps{
+			Repo:     st.videos,
 			Views:    st.views,
 			Progress: st.progress,
 			Engage:   st.engagement,
-			Search:   st.search,
+		}),
+		reconciler: videoapp.NewReconciler(videoapp.ReconcilerDeps{
+			Repo:  st.videos,
+			Queue: st.queue,
+			Views: st.views,
 		}),
 		processor: videoapp.NewProcessor(st.videos, blobs, transcoder),
 	}
@@ -74,7 +91,11 @@ func buildServices(cfg config.Config, st stores, blobs port.BlobStore, transcode
 
 func newHandler(cfg config.Config, st stores, svc services, registry *metrics.Registry,
 	health func(context.Context) error) *inboundhttp.Handler {
-	return inboundhttp.NewHandler(svc.auth, svc.videos, svc.channels, inboundhttp.Options{
+	return inboundhttp.NewHandler(svc.auth, inboundhttp.VideoServices{
+		Catalog:    svc.catalog,
+		Playback:   svc.playback,
+		Engagement: svc.engagement,
+	}, svc.channels, inboundhttp.Options{
 		AllowedOrigin:  cfg.AllowedOrigin,
 		SecureCookies:  cfg.SecureCookies,
 		MaxUploadBytes: cfg.MaxUploadBytes,
