@@ -1,6 +1,7 @@
 package http
 
 import (
+	"net/http"
 	"time"
 
 	"commissary/internal/domain/account"
@@ -85,22 +86,44 @@ func channelDTO(c *account.Channel, subscribed bool) channelResponse {
 	}
 }
 
+func (h *Handler) lookupChannel(r *http.Request, channelID string) *account.Channel {
+	c, err := h.channels.Get(r.Context(), account.ChannelID(channelID))
+	if err != nil {
+		return nil
+	}
+	return c
+}
+
+func (h *Handler) videoListDTO(r *http.Request, videos []*domainvideo.Video, viewerChannelID string) []videoResponse {
+	cache := make(map[string]*account.Channel)
+	out := make([]videoResponse, 0, len(videos))
+	for _, v := range videos {
+		c, ok := cache[v.ChannelID]
+		if !ok {
+			c = h.lookupChannel(r, v.ChannelID)
+			cache[v.ChannelID] = c
+		}
+		out = append(out, videoDTO(v, c, viewerChannelID))
+	}
+	return out
+}
+
 func videoDTO(v *domainvideo.Video, c *account.Channel, viewerChannelID string) videoResponse {
 	dto := videoResponse{
-		ID:            string(v.ID),
-		Title:         v.Title,
-		Description:   v.Description,
-		ChannelID:     v.ChannelID,
-		MIMEType:      v.MIMEType,
-		Status:        string(v.Status),
-		Visibility:    string(v.Visibility),
-		Duration:      v.DurationSeconds,
-		Views:         v.Views,
-		Likes:         v.Likes,
-		HasThumbnail:  v.ThumbnailKey != "",
-		HasHLS:        v.HasAdaptiveStream(),
-		Owned:         v.OwnedBy(viewerChannelID),
-		CreatedAt:     v.CreatedAt.Format(time.RFC3339),
+		ID:           string(v.ID),
+		Title:        v.Title,
+		Description:  v.Description,
+		ChannelID:    v.ChannelID,
+		MIMEType:     v.MIMEType,
+		Status:       string(v.Status),
+		Visibility:   string(v.Visibility),
+		Duration:     v.DurationSeconds,
+		Views:        v.Views,
+		Likes:        v.Likes,
+		HasThumbnail: v.ThumbnailKey != "",
+		HasHLS:       v.HasAdaptiveStream(),
+		Owned:        v.OwnedBy(viewerChannelID),
+		CreatedAt:    v.CreatedAt.Format(time.RFC3339),
 	}
 	if dto.Owned {
 		dto.FailureReason = v.FailureReason
