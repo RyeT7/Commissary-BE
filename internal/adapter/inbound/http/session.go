@@ -1,8 +1,6 @@
 package http
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"net"
 	"net/http"
 	"time"
@@ -47,23 +45,15 @@ func (h *Handler) currentUser(r *http.Request) (*account.User, error) {
 }
 
 func (h *Handler) viewer(r *http.Request) videoapp.Viewer {
-	v := videoapp.Viewer{}
+	id := videoapp.ViewerIdentity{IP: clientIP(r), UserAgent: r.UserAgent()}
 	user, err := h.currentUser(r)
 	if err == nil && user != nil {
-		v.UserID = user.ID
+		id.UserID = user.ID
 		if c, err := h.channels.GetByUser(r.Context(), user.ID); err == nil {
-			v.ChannelID = string(c.ID)
+			id.ChannelID = string(c.ID)
 		}
-		v.Hash = h.viewerHash("u:" + string(user.ID))
-		return v
 	}
-	v.Hash = h.viewerHash("a:" + clientIP(r) + "|" + r.UserAgent())
-	return v
-}
-
-func (h *Handler) viewerHash(identity string) string {
-	sum := sha256.Sum256([]byte(h.opts.ViewSalt + "|" + identity))
-	return hex.EncodeToString(sum[:16])
+	return h.videos.Viewers.Viewer(id)
 }
 
 func (h *Handler) requireChannel(w http.ResponseWriter, r *http.Request) (*account.User, *account.Channel, bool) {

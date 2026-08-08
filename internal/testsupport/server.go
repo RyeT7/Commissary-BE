@@ -72,6 +72,7 @@ func NewHarness(t *testing.T, pool *pgxpool.Pool) *Harness {
 		Catalog:    catalog,
 		Playback:   playback,
 		Engagement: engagementSvc,
+		Viewers:    videoapp.NewViewerHasher("test-salt"),
 	}, channelSvc, inboundhttp.Options{
 		AllowedOrigin:  "http://localhost:5173",
 		MaxUploadBytes: 100 << 20,
@@ -80,7 +81,6 @@ func NewHarness(t *testing.T, pool *pgxpool.Pool) *Harness {
 		Idempotency:    postgres.NewIdempotencyStore(pool),
 		Limiter:        ratelimit.NewLimiter(postgres.NewRateLimitStore(pool)),
 		Metrics:        metrics.NewRegistry(),
-		ViewSalt:       "test-salt",
 	})
 
 	srv := httptest.NewServer(handler.Routes())

@@ -29,13 +29,13 @@ type Options struct {
 	Idempotency    port.IdempotencyStore
 	Limiter        *ratelimit.Limiter
 	Metrics        *metrics.Registry
-	ViewSalt       string
 }
 
 type VideoServices struct {
 	Catalog    *videoapp.Catalog
 	Playback   *videoapp.Playback
 	Engagement *videoapp.Engagement
+	Viewers    videoapp.ViewerHasher
 }
 
 type Handler struct {

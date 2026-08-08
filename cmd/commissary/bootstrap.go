@@ -56,6 +56,7 @@ type services struct {
 	engagement *videoapp.Engagement
 	reconciler *videoapp.Reconciler
 	processor  *videoapp.Processor
+	viewers    videoapp.ViewerHasher
 }
 
 func buildServices(cfg config.Config, st stores, blobs port.BlobStore, transcoder port.Transcoder) services {
@@ -86,6 +87,7 @@ func buildServices(cfg config.Config, st stores, blobs port.BlobStore, transcode
 			Views: st.views,
 		}),
 		processor: videoapp.NewProcessor(st.videos, blobs, transcoder),
+		viewers:   videoapp.NewViewerHasher(cfg.ViewSalt),
 	}
 }
 
@@ -95,6 +97,7 @@ func newHandler(cfg config.Config, st stores, svc services, registry *metrics.Re
 		Catalog:    svc.catalog,
 		Playback:   svc.playback,
 		Engagement: svc.engagement,
+		Viewers:    svc.viewers,
 	}, svc.channels, inboundhttp.Options{
 		AllowedOrigin:  cfg.AllowedOrigin,
 		SecureCookies:  cfg.SecureCookies,
@@ -104,6 +107,5 @@ func newHandler(cfg config.Config, st stores, svc services, registry *metrics.Re
 		Idempotency:    st.idempotency,
 		Limiter:        ratelimit.NewLimiter(st.limits),
 		Metrics:        registry,
-		ViewSalt:       cfg.ViewSalt,
 	})
 }

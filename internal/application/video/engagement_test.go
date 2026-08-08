@@ -31,3 +31,24 @@ func TestCountsAsView(t *testing.T) {
 		})
 	}
 }
+
+func TestViewerHashingIsStableAndSalted(t *testing.T) {
+	h := NewViewerHasher("salt-a")
+	other := NewViewerHasher("salt-b")
+
+	signedIn := ViewerIdentity{UserID: "user-1"}
+	if h.Viewer(signedIn).Hash != h.Viewer(signedIn).Hash {
+		t.Error("the same identity must hash to the same value, or view dedupe breaks")
+	}
+	if h.Viewer(signedIn).Hash == other.Viewer(signedIn).Hash {
+		t.Error("a different salt must produce a different hash")
+	}
+
+	anon := ViewerIdentity{IP: "203.0.113.7", UserAgent: "curl/8"}
+	if h.Viewer(anon).Hash == h.Viewer(signedIn).Hash {
+		t.Error("anonymous and signed-in identities must not collide")
+	}
+	if h.Viewer(anon).Hash == "" {
+		t.Error("anonymous viewers still need a hash so their views can be deduped")
+	}
+}
