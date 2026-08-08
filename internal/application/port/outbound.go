@@ -146,9 +146,9 @@ type RateLimitStore interface {
 }
 
 type TranscodeRequest struct {
-	VideoID      video.ID
-	Source       video.StorageKey
-	MIMEType     string
+	VideoID       video.ID
+	Source        video.StorageKey
+	MIMEType      string
 	NeedThumbnail bool
 }
 
